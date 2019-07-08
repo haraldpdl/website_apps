@@ -10,6 +10,7 @@ namespace osCommerce\OM\Core\Site\Apps;
 
 use osCommerce\OM\Core\{
     AuditLog,
+    DateTime,
     HTML,
     OSCOM
 };
@@ -94,6 +95,8 @@ class Apps
                     $r['title_slug'] = $slugify->slugify($r['title']);
 
                     $r['short_description'] = preg_replace('/\s+/u', ' ', $r['short_description']);
+
+                    $r['time_ago'] = DateTime::timeAgo(DateTime::getTimestamp($r['last_update_date'], 'Ymd His'));
                 }
 
                 $CACHE_Listing->set($result);
@@ -547,9 +550,22 @@ class Apps
 
     public static function filterSearchKeywords(string $keywords): string
     {
-        $result = '';
-
         $keys = [];
+
+        // filter special characters causing innodb fulltext fts_terms errors
+        $keywords = str_replace([
+            '+',
+            '-',
+            '@',
+            '<',
+            '>',
+            '(',
+            ')',
+            '~',
+            '*',
+            '\'',
+            '"'
+        ], ' ', $keywords);
 
         if (!empty($keywords)) {
             $counter = 0;

@@ -65,7 +65,7 @@ error_upload_invalid_image_dimensions = An image was uploaded with a width and h
 error_upload_invalid_token = The submitted information could not be verified. Please refresh the page and try again.
 error_upload_login_required = Please log into the website and try the upload again.
 
-for_oscom_version = for osCommerce Online Merchant v:version
+for_oscom_version = for :group :version
 
 update_field_upload_info = 1 zip file is allowed. Max file size :maxsizeMB.
 

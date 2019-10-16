@@ -23,7 +23,7 @@ sort_by = Sort by
 sort_relevancy = Relevancy
 sort_last_updated = Last Updated
 
-for_oscom_version = for osCommerce Online Merchant v:version
+for_oscom_version = for :group :version
 uploaded_by = Uploaded by {{#author.profile_url}}<a href="{{author.profile_url}}" class="text-muted">{{author.formatted_name}}</a>{{/author.profile_url}}{{^author.profile_url}}{{author.formatted_name}}{{/author.profile_url}}
 updated_by_on = Updated by {{#link}}<a href="{{link}}" class="text-white">{{name}}</a>{{/link}}{{^link}}{{name}}{{/link}} on {{date}}
 last_updated = Last updated :date

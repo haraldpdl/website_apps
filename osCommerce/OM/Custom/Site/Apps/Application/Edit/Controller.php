@@ -59,12 +59,12 @@ class Controller extends \osCommerce\OM\Core\Site\Apps\ApplicationAbstract
         $OSCOM_Template->setValue('aUploadSizeMb', Apps::UPLOAD_SIZE_MB);
         $OSCOM_Template->setValue('aMaxMaintainersUploaders', Apps::MAX_MAINTAINERS_UPLOADERS);
 
-        $OSCOM_Template->addHtmlElement('header', '<script src="' . OSCOM::getPublicSiteLink('external/Sortable-1.6.0.min.js') . '"></script>');
+        $OSCOM_Template->addHtmlElement('header', '<script src="' . OSCOM::getPublicSiteLink('external/Sortable-1.10.2.min.js') . '"></script>');
 
-        $OSCOM_Template->addHtmlElement('header', '<link rel="stylesheet" href="' . OSCOM::getPublicSiteLink('external/dropzone/5.5.0/dropzone.min.css') . '">');
-        $OSCOM_Template->addHtmlElement('header', '<script src="' . OSCOM::getPublicSiteLink('external/dropzone/5.5.0/dropzone.min.js') . '"></script>');
+        $OSCOM_Template->addHtmlElement('header', '<link rel="stylesheet" href="' . OSCOM::getPublicSiteLink('external/dropzone/5.7.0/dropzone.min.css') . '">');
+        $OSCOM_Template->addHtmlElement('header', '<script src="' . OSCOM::getPublicSiteLink('external/dropzone/5.7.0/dropzone.min.js') . '"></script>');
 
-        $OSCOM_Template->addHtmlElement('header', '<script src="' . OSCOM::getPublicSiteLink('external/jquery.autocomplete-1.4.10.min.js') . '"></script>');
+        $OSCOM_Template->addHtmlElement('header', '<script src="' . OSCOM::getPublicSiteLink('external/jquery.autocomplete-1.4.11.min.js') . '"></script>');
 
         $current_app = $OSCOM_Template->getValue('current_app');
 

@@ -54,8 +54,8 @@ class Controller extends \osCommerce\OM\Core\Site\Apps\ApplicationAbstract
         $OSCOM_Template->setValue('aScreenshotImageHeight', Apps::SCREENSHOT_IMAGE_HEIGHT);
         $OSCOM_Template->setValue('aUploadSizeMb', Apps::UPLOAD_SIZE_MB);
 
-        $OSCOM_Template->addHtmlElement('header', '<link rel="stylesheet" href="' . OSCOM::getPublicSiteLink('external/dropzone/5.5.0/dropzone.min.css') . '">');
-        $OSCOM_Template->addHtmlElement('header', '<script src="' . OSCOM::getPublicSiteLink('external/dropzone/5.5.0/dropzone.min.js') . '"></script>');
+        $OSCOM_Template->addHtmlElement('header', '<link rel="stylesheet" href="' . OSCOM::getPublicSiteLink('external/dropzone/5.7.0/dropzone.min.css') . '">');
+        $OSCOM_Template->addHtmlElement('header', '<script src="' . OSCOM::getPublicSiteLink('external/dropzone/5.7.0/dropzone.min.js') . '"></script>');
 
         $js = <<<EOD
 OSCOM.ready(() => {

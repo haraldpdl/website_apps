@@ -232,7 +232,7 @@ OSCOM.ready(() => {
             redirect_timer = setInterval(function() {
                 if ( --redirect_count < 1 ) {
                     clearInterval(redirect_timer);
-                    document.querySelector('#downloadForm').dispatchEvent(new Event('submit'));
+                    document.querySelector('#downloadForm button[type="submit"]').dispatchEvent(new MouseEvent('click'));
                 }
 
                 document.querySelector('#redirect_counter').innerHTML = redirect_count;
@@ -264,9 +264,9 @@ OSCOM.ready(() => {
 
     {iftrue initiate_download}
     if (document.querySelectorAll('#dl-{value}download_file app{value}{value}download_file file{value}').length === 1) {
-        document.querySelector('#dl-{value}download_file app{value}{value}download_file file{value}').dispatchEvent(new Event('click'));
+        document.querySelector('#dl-{value}download_file app{value}{value}download_file file{value}').dispatchEvent(new MouseEvent('click'));
     } else {
-        document.querySelector('#aDownloadButton').dispatchEvent(new Event('click'));
+        document.querySelector('#aDownloadButton').dispatchEvent(new MouseEvent('click'));
     }
     {iftrue}
 });

@@ -36,6 +36,10 @@ class SaveAddOnInfo
             $row['prev_contrib_categories_id'] = $data['prev_category_id'];
         }
 
+        if (isset($data['status'])) {
+            $row['status'] = $data['status'];
+        }
+
         return $OSCOM_PDO_OLD->save('contrib_packages', $row, [
             'public_id' => $data['public_id']
         ], [

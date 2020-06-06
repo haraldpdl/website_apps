@@ -1,12 +1,31 @@
 osCommerce
 
 App Update at osCommerce
+{value}app_name{value}
 
   {value}user_name{value},
 
-  thank you for updating "{value}app_name{value}" at the osCommerce Apps Marketplace. The update is now online at the following url:
+  thank you for submitting an update at the osCommerce Apps Marketplace.
 
-  {value}app_url_raw{value}
+  {ifvalue files_updated}
+  The following submission(s) have been updated:
+
+  {loop files_updated}
+  #title# (#author_name#)
+  {loop}
+  {ifvalue}
+
+  {ifvalue files_deleted}
+  The following submission(s) have been removed:
+
+  {loop files_deleted}
+  #title# (#author_name#)
+  {loop}
+  {ifvalue}
+
+  The App can be viewed at:
+
+  {raw}app_url_raw{raw}
 
   Kind regards,
 

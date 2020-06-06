@@ -25,7 +25,7 @@
   </div>
 </div>
 
-<div class="row">
+<div id="topContentAnchor" class="row">
   <div class="col">
     <h4 class="pb-3">{lang}heading_edit_app{lang}</h4>
   </div>
@@ -40,6 +40,9 @@
   </li>
   <li class="nav-item">
     <a class="nav-link" data-toggle="tab" href="#maintainers" role="tab">{lang}section_maintainers{lang}</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link" data-toggle="tab" href="#changelog" role="tab">{lang}section_changelog{lang}</a>
   </li>
 </ul>
 
@@ -218,6 +221,10 @@
       </div>
     </div>
   </div>
+
+  <div class="tab-pane" id="changelog" role="tabpanel">
+    <div id="changelogEntries"></div>
+  </div>
 </div>
 
 <div class="row pt-4">
@@ -229,8 +236,75 @@
   </div>
 </div>
 
+<div class="modal" id="appChangelogEditModal" tabindex="-1" role="dialog" aria-labelledby="appChangelogEditModalLabel" aria-hidden="true" data-last-id="">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="appChangelogEditModalLabel">{lang}button_edit{lang}</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="{lang}button_cancel{lang}">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="appChangelogTitle">{lang}field_title{lang}</label>
+          <input id="appChangelogTitle" maxlength="{value}aTitleLength{value}" type="text" class="form-control" aria-describedby="appChangelogTitleInfo">
+          <p id="appChangelogTitleInfo" class="form-text text-muted small">{lang}field_title_info{lang}</p>
+        </div>
+
+        <div class="form-group">
+          <label for="appChangelogDescription">{lang}field_description{lang}</label>
+          <textarea id="appChangelogDescription" maxlength="{value}aDescriptionLength{value}" class="form-control" rows="15" aria-describedby="appChangelogDescriptionInfo"></textarea>
+          <p id="appChangelogDescriptionInfo" class="form-text text-muted small">{lang}field_description_info{lang}</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="appChangelogEditResetButton" type="button" class="btn btn-secondary mr-auto">{lang}button_reset{lang}</button>
+        <button type="button" class="btn btn-secondary" data-dismiss="modal">{lang}button_cancel{lang}</button>
+        <button id="appChangelogEditSaveButton" type="button" class="btn btn-primary">{lang}button_save{lang}</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script id="appChangelogSubmissionTemplate" type="x-tmpl-mustache">
+<div class="row">
+  <div class="col">
+    <div id="afContainer-{{public_id}}" class="card">
+      <div class="card-header" role="tab" id="afHeading-{{public_id}}">
+        <span class="float-right">{{date_added_formatted}}</span>
+
+        <a id="afHeadingContent-{{public_id}}" class="collapsed" data-toggle="collapse" href="#afBody-{{public_id}}" aria-expanded="false" aria-controls="afBody-{{public_id}}">
+          {{title}}
+        </a>
+      </div>
+
+      <div id="afBody-{{public_id}}" class="collapse no-transition" role="tabpanel" aria-labelledby="afHeading-{{public_id}}">
+        <div class="card-body">
+          <div class="float-right">
+            <button id="afUndoEdit-{{public_id}}" class="btn btn-sm btn-warning d-none">{{{button_undo_edit}}}</button>
+            <button id="afEdit-{{public_id}}" class="btn btn-sm btn-primary text-white">{{{button_edit}}}</button>
+            <button id="afDelete-{{public_id}}" class="btn btn-sm btn-danger text-white">{{{button_delete}}}</button>
+            <button id="afUndoDelete-{{public_id}}" class="btn btn-sm btn-warning d-none">{{{button_undo_delete}}}</button>
+          </div>
+
+          {{#author.name}}
+          <p id="afAuthorName-{{public_id}}" class="text-muted">{{{uploaded_by}}}</p>
+          {{/author.name}}
+
+          <div id="afBodyContent-{{public_id}}" style="white-space: pre-wrap">{{description}}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</script>
+
 <script>
 const public_id = {raw json_encode}addon public_id{raw};
+const files = {raw json_encode}addon_files{raw};
+const files_edit = {};
+const files_deletion = [];
 
 const aTitleMinLength = {raw json_encode}aTitleMinLength{raw};
 const aTitleLength = {raw json_encode}aTitleLength{raw};
@@ -240,6 +314,13 @@ const aDescriptionMinLength = {raw json_encode}aDescriptionMinLength{raw};
 const aDescriptionLength = {raw json_encode}aDescriptionLength{raw};
 
 const images_url = '{publiclink}schokoladenseite/IMAGE_PATH{publiclink}';
+const user_profile_url = "{link}Profile||USER_ID-NAME_SLUG{link}";
+
+const lang_button_edit = {lang json_encode}button_edit{lang};
+const lang_button_undo_edit = {lang json_encode}button_undo_edit{lang};
+const lang_button_delete = {lang json_encode}button_delete{lang};
+const lang_button_undo_delete = {lang json_encode}button_undo_delete{lang};
+const lang_uploaded_by = {lang json_encode}uploaded_by{lang};
 
 {ifvalue addon prev_versions_id}
 {else}
@@ -525,6 +606,194 @@ OSCOM.ready(() => {
         }
     });
 
+    const appChangelogSubmissionTemplate = document.querySelector('#appChangelogSubmissionTemplate').innerHTML;
+    Mustache.parse(appChangelogSubmissionTemplate);
+
+    for (let value of files) {
+        value.author.profile_url = value.author.id > 0 ? user_profile_url.replace('USER_ID', value.author.id).replace('NAME_SLUG', value.author.name_slug) : null,
+        value.uploaded_by = Mustache.render(lang_uploaded_by, value);
+
+        value.button_edit = lang_button_edit;
+        value.button_undo_edit = lang_button_undo_edit;
+        value.button_delete = lang_button_delete;
+        value.button_undo_delete = lang_button_undo_delete;
+
+        document.querySelector('#changelogEntries').insertAdjacentHTML('beforeend', Mustache.render(appChangelogSubmissionTemplate, value));
+
+        document.querySelector('#afEdit-' + value.public_id).addEventListener('click', function (e) {
+            e.preventDefault();
+
+            document.querySelector('#appChangelogEditModal').dataset.lastId = value.public_id;
+
+            if (document.querySelector('#msgStk_ChangelogEdit')) {
+                document.querySelector('#msgStk_ChangelogEdit').remove();
+            }
+
+            if (value.public_id in files_edit) {
+                document.querySelector('#appChangelogTitle').value = files_edit[value.public_id].title;
+                document.querySelector('#appChangelogDescription').value = files_edit[value.public_id].description;
+            } else {
+                document.querySelector('#appChangelogTitle').value = value.title;
+                document.querySelector('#appChangelogDescription').value = value.description;
+            }
+
+            $('#appChangelogEditModal').modal('show');
+        });
+
+        document.querySelector('#afUndoEdit-' + value.public_id).addEventListener('click', function (e) {
+            e.preventDefault();
+
+            delete files_edit[value.public_id];
+
+            document.querySelector('#afHeadingContent-' + value.public_id).innerHTML = Mustache.escape(value.title);
+            document.querySelector('#afBodyContent-' + value.public_id).innerHTML = Mustache.escape(value.description);
+
+            document.querySelector('#afContainer-' + value.public_id).classList.remove('text-white');
+            document.querySelector('#afContainer-' + value.public_id).classList.remove('bg-info');
+            document.querySelector('#afContainer-' + value.public_id + ' .card-header a').classList.remove('text-white');
+            document.querySelector('#afAuthorName-' + value.public_id).classList.remove('text-white');
+            document.querySelector('#afAuthorName-' + value.public_id).classList.add('text-muted');
+            document.querySelector('#afAuthorName-' + value.public_id + ' a').classList.remove('text-white');
+            document.querySelector('#afAuthorName-' + value.public_id + ' a').classList.add('text-muted');
+
+            document.querySelector('#afUndoEdit-' + value.public_id).classList.add('d-none');
+        });
+
+        document.querySelector('#afDelete-' + value.public_id).addEventListener('click', function (e) {
+            e.preventDefault();
+
+            files_deletion.push(value.public_id);
+
+            document.querySelector('#afContainer-' + value.public_id).classList.add('text-white');
+            document.querySelector('#afContainer-' + value.public_id).classList.add('bg-danger');
+            document.querySelector('#afContainer-' + value.public_id + ' .card-header a').classList.add('text-white');
+            document.querySelector('#afAuthorName-' + value.public_id).classList.remove('text-muted');
+            document.querySelector('#afAuthorName-' + value.public_id).classList.add('text-white');
+            document.querySelector('#afAuthorName-' + value.public_id + ' a').classList.remove('text-muted');
+            document.querySelector('#afAuthorName-' + value.public_id + ' a').classList.add('text-white');
+
+            document.querySelector('#afUndoEdit-' + value.public_id).classList.add('d-none');
+            document.querySelector('#afEdit-' + value.public_id).classList.add('d-none');
+            document.querySelector('#afDelete-' + value.public_id).classList.add('d-none');
+            document.querySelector('#afUndoDelete-' + value.public_id).classList.remove('d-none');
+        });
+
+        document.querySelector('#afUndoDelete-' + value.public_id).addEventListener('click', function (e) {
+            e.preventDefault();
+
+            files_deletion.splice(files_deletion.indexOf(value.public_id), 1);
+
+            if (!(value.public_id in files_edit)) {
+                document.querySelector('#afContainer-' + value.public_id).classList.remove('text-white');
+                document.querySelector('#afContainer-' + value.public_id + ' .card-header a').classList.remove('text-white');
+                document.querySelector('#afAuthorName-' + value.public_id).classList.remove('text-white');
+                document.querySelector('#afAuthorName-' + value.public_id + ' a').classList.remove('text-white');
+                document.querySelector('#afAuthorName-' + value.public_id).classList.add('text-muted');
+                document.querySelector('#afAuthorName-' + value.public_id + ' a').classList.add('text-muted');
+            }
+
+            document.querySelector('#afContainer-' + value.public_id).classList.remove('bg-danger');
+
+            document.querySelector('#afUndoDelete-' + value.public_id).classList.add('d-none');
+
+            if (value.public_id in files_edit) {
+                document.querySelector('#afUndoEdit-' + value.public_id).classList.remove('d-none');
+            }
+
+            document.querySelector('#afEdit-' + value.public_id).classList.remove('d-none');
+            document.querySelector('#afDelete-' + value.public_id).classList.remove('d-none');
+        });
+    };
+
+    document.querySelector('#changelogEntries .card:first-child .card-header a').classList.remove('collapsed');
+    document.querySelector('#changelogEntries .card:first-child .card-header a').setAttribute('aria-expanded', true);
+    document.querySelector('#changelogEntries .card:first-child div[role="tabpanel"]').classList.add('show');
+
+    document.querySelector('#appChangelogEditResetButton').addEventListener('click', function (e) {
+        e.preventDefault();
+
+        const lastId = document.querySelector('#appChangelogEditModal').dataset.lastId;
+
+        for (let value of files) {
+            if (value.public_id === lastId) {
+                if (document.querySelector('#msgStk_ChangelogEdit')) {
+                    document.querySelector('#msgStk_ChangelogEdit').remove();
+                }
+
+                document.querySelector('#appChangelogTitle').value = value.title;
+                document.querySelector('#appChangelogDescription').value = value.description;
+
+                break;
+            }
+        }
+    });
+
+    document.querySelector('#appChangelogEditSaveButton').addEventListener('click', function (e) {
+        e.preventDefault();
+
+        const lastId = document.querySelector('#appChangelogEditModal').dataset.lastId;
+
+        for (let value of files) {
+            if (value.public_id === lastId) {
+                const afTitle = document.querySelector('#appChangelogTitle').value.trim().replace(/\r?\n|\r/g, '').replace(/\s\s+/g, ' ').replace(/[<>]/g, '_');
+                const afDescription = document.querySelector('#appChangelogDescription').value.trim().replace(/\r?\n|\r/g, '\n').replace(/\n{3,}/g, '\n').replace(/  +/g, ' ');
+
+                const errors = [];
+
+                if ((afTitle.length < aTitleMinLength) || (afTitle.length > aTitleLength)) {
+                    errors.push({lang json_encode}ms_error_changelog_title min_length="{value number_format}aTitleMinLength{value}" length="{value number_format}aTitleLength{value}"{lang});
+                }
+
+                if ((afDescription.length < aDescriptionMinLength) || (afDescription.length > aDescriptionLength)) {
+                    errors.push({lang json_encode}ms_error_changelog_description min_length="{value number_format}aDescriptionMinLength{value}" length="{value number_format}aDescriptionLength{value}"{lang});
+                }
+
+                if (errors.length > 0) {
+                    if (document.querySelector('#msgStk_ChangelogEdit')) {
+                        document.querySelector('#msgStk_ChangelogEdit').innerHTML = '';
+                    } else {
+                        document.querySelector('#appChangelogEditModal .modal-body').insertAdjacentHTML('afterbegin', '<div id="msgStk_ChangelogEdit" class="alert alert-danger" role="alert"></div>');
+                    }
+
+                    let alerts = document.querySelector('#msgStk_ChangelogEdit');
+
+                    for (let value of errors) {
+                        alerts.insertAdjacentHTML('beforeend', `<p>${value}</p>`);
+                    };
+
+                    alerts.querySelector('p:last-child').classList.add('mb-0');
+
+                    document.querySelector('#appChangelogTitle').value = afTitle;
+                    document.querySelector('#appChangelogDescription').value = afDescription;
+
+                    return false;
+                }
+
+                files_edit[value.public_id] = {
+                    title: afTitle,
+                    description: afDescription
+                };
+
+                document.querySelector('#afHeadingContent-' + value.public_id).innerHTML = Mustache.escape(afTitle);
+                document.querySelector('#afBodyContent-' + value.public_id).innerHTML = Mustache.escape(afDescription);
+
+                document.querySelector('#afContainer-' + value.public_id).classList.add('text-white');
+                document.querySelector('#afContainer-' + value.public_id).classList.add('bg-info');
+                document.querySelector('#afContainer-' + value.public_id + ' .card-header a').classList.add('text-white');
+                document.querySelector('#afAuthorName-' + value.public_id).classList.remove('text-muted');
+                document.querySelector('#afAuthorName-' + value.public_id).classList.add('text-white');
+                document.querySelector('#afAuthorName-' + value.public_id + ' a').classList.remove('text-muted');
+                document.querySelector('#afAuthorName-' + value.public_id + ' a').classList.add('text-white');
+
+                document.querySelector('#afUndoEdit-' + value.public_id).classList.remove('d-none');
+
+                break;
+            }
+        };
+
+        $('#appChangelogEditModal').modal('hide');
+    });
+
     document.querySelector('#aEditSubmit').addEventListener('click', function (e) {
         e.preventDefault();
 
@@ -558,7 +827,7 @@ OSCOM.ready(() => {
             if (document.querySelector('#msgStk_Submit')) {
                 document.querySelector('#msgStk_Submit').innerHTML = '';
             } else {
-                document.querySelector('#aEdit').insertAdjacentHTML('beforebegin', '<div id="msgStk_Submit" class="alert alert-danger" role="alert"></div>');
+                document.querySelector('#topContentAnchor').insertAdjacentHTML('afterend', '<div id="msgStk_Submit" class="alert alert-danger" role="alert"></div>');
             }
 
             let alerts = document.querySelector('#msgStk_Submit');
@@ -631,6 +900,18 @@ OSCOM.ready(() => {
         }
 
         document.querySelector('#aEdit input[name="uploaders"]').value = uploaders.join(',');
+
+        if (document.querySelectorAll('#aEdit input[name="files_edit"]').length === 0) {
+            document.querySelector('#aEdit').insertAdjacentHTML('beforeend', '<input type="hidden" name="files_edit">');
+        }
+
+        document.querySelector('#aEdit input[name="files_edit"]').value = JSON.stringify(files_edit);
+
+        if (document.querySelectorAll('#aEdit input[name="files_deletion"]').length === 0) {
+            document.querySelector('#aEdit').insertAdjacentHTML('beforeend', '<input type="hidden" name="files_deletion">');
+        }
+
+        document.querySelector('#aEdit input[name="files_deletion"]').value = files_deletion.join(',');
 
         document.querySelector('#aEdit').submit();
     });

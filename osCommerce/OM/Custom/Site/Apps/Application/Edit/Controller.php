@@ -73,10 +73,10 @@ class Controller extends \osCommerce\OM\Core\Site\Apps\ApplicationAbstract
         }
 
         $addon = Apps::getAddOnInfo($current_app);
-        $addon_authors = Apps::getAddOnAuthors($current_app);
 
         $OSCOM_Template->setValue('addon', $addon);
-        $OSCOM_Template->setValue('addon_authors', $addon_authors);
+        $OSCOM_Template->setValue('addon_files', Apps::getAddOnFiles($current_app));
+        $OSCOM_Template->setValue('addon_authors', Apps::getAddOnAuthors($current_app));
 
         $is_owner = (($addon['userprofile_id'] > 0) && ($addon['userprofile_id'] == $_SESSION['Website']['Account']['id'])) ? true : false;
 

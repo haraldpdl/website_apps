@@ -62,6 +62,14 @@ class SavePrepareAddOn
             $row['uploaders'] = $data['uploaders'];
         }
 
+        if (isset($data['files_active'])) {
+            $row['files_active'] = $data['files_active'];
+        }
+
+        if (isset($data['files_update'])) {
+            $row['files_update'] = $data['files_update'];
+        }
+
         if (isset($data['public_id'])) {
             $row['public_id'] = $data['public_id'];
         }

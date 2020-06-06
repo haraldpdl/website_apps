@@ -1,0 +1,37 @@
+osCommerce
+
+App Update at osCommerce
+{value}app_name{value}
+
+  {value}author_name{value},
+
+  {ifvalue author_files_updated}
+  the following submission(s) have been updated at the osCommerce Apps Marketplace.
+
+  {loop author_files_updated}
+  #title#
+  {loop}
+  {ifvalue}
+
+  {ifvalue author_files_deleted}
+  the following submission(s) have been removed at the osCommerce Apps Marketplace.
+
+  {loop author_files_deleted}
+  #title#
+  {loop}
+  {ifvalue}
+
+  This has been performed by:
+
+  {value}update_by{value}
+
+  The App can be viewed at:
+
+  {raw}app_url_raw{raw}
+
+  Kind regards,
+
+  osCommerce, https://www.oscommerce.com
+  Remscheider Str. 96, 42659 Solingen, Germany
+
+This is an automatically generated email.

@@ -31,14 +31,19 @@ social_facebook_title = Be our fan on Facebook
 social_github = GitHub
 social_github_title = Code with us on GitHub
 
+button_cancel = Cancel
 button_close = Close
 button_delete = Delete
 button_drag_rearrange = Drag to rearrange
 button_download = <i class="fa fa-download" aria-hidden="true"></i> Download
+button_edit = Edit
 button_view_files = <i class="fa fa-th-large" aria-hidden="true"></i> View Files
+button_reset = Reset
 button_save = Save
 button_submit = Submit
 button_undo = Undo
+button_undo_delete = Undo Delete
+button_undo_edit = Undo Edit
 
 tag_ambassador = ♥ ambassador
 tag_certified = certified

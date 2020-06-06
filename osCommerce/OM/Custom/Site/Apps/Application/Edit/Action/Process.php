@@ -34,7 +34,7 @@ class Process
 
         $errors = [];
 
-        $public_token = isset($_POST['public_token']) ? trim(str_replace(array("\r\n", "\n", "\r"), '', $_POST['public_token'])) : '';
+        $public_token = isset($_POST['public_token']) ? trim(str_replace(["\r\n", "\n", "\r"], '', $_POST['public_token'])) : '';
 
         if ($public_token !== md5($_SESSION['Website']['public_token'])) {
             $errors[] = OSCOM::getDef('error_form_protect_general');
@@ -43,7 +43,7 @@ class Process
         if (empty($errors)) {
             $version = isset($_POST['version']) ? trim($_POST['version']) : '';
             $category = isset($_POST['category']) ? trim($_POST['category']) : '';
-            $title = isset($_POST['title']) ? trim(str_replace(array("\r\n", "\n", "\r"), '', $_POST['title'])) : '';
+            $title = isset($_POST['title']) ? trim(str_replace(["\r\n", "\n", "\r"], '', $_POST['title'])) : '';
             $short_description = isset($_POST['short_description']) ? trim($_POST['short_description']) : '';
             $description = isset($_POST['description']) ? trim($_POST['description']) : '';
             $support_topic = isset($_POST['support_topic']) ? trim($_POST['support_topic']) : null;
@@ -51,6 +51,8 @@ class Process
             $screenshot_images = isset($_POST['screenshot_images']) ? trim($_POST['screenshot_images']) : '';
             $submit_type = isset($_POST['submit_type']) ? trim($_POST['submit_type']) : '';
             $uploaders = isset($_POST['uploaders']) ? trim($_POST['uploaders']) : '';
+            $files_deletion = isset($_POST['files_deletion']) ? trim($_POST['files_deletion']) : '';
+            $files_edit = isset($_POST['files_edit']) ? trim($_POST['files_edit']) : null;
 
             $title = preg_replace('/\s+/u', ' ', $title);
             $short_description = preg_replace('/\s+/u', ' ', $short_description);
@@ -253,6 +255,79 @@ class Process
                     break;
                 }
             }
+
+            $files_deletion = empty($files_deletion) ? [] : explode(',', $files_deletion);
+
+            $files_deletion_array = [];
+
+            foreach ($files_deletion as $pid) {
+                if (Apps::fileExists($addon['public_id'], $pid)) {
+                    $files_deletion_array[] = $pid;
+                } else {
+                    $errors[] = OSCOM::getDef('ms_error_file_deletion_malformed');
+
+                    break;
+                }
+            }
+
+            $files_edit_array = [];
+
+            if (!empty($files_edit)) {
+                $files_edit = json_decode($files_edit, true);
+
+                if (json_last_error() === JSON_ERROR_NONE) {
+                    foreach ($files_edit as $key => $value) {
+                        if (!in_array($key, $files_deletion_array)) {
+                            if (Apps::fileExists($addon['public_id'], $key) && isset($value['title']) && isset($value['description'])) {
+                                $file_title = trim(str_replace(["\r\n", "\n", "\r"], '', $value['title']));
+                                $file_description = trim($value['description']);
+
+                                $file_title = preg_replace('/\s+/u', ' ', $file_title);
+                                $file_description = preg_replace([
+                                    '/[\r\n]{3,}/u',
+                                    '/  +/u'
+                                ], [
+                                    "\r\n\r\n",
+                                    ' '
+                                ], $file_description);
+
+                                $file_is_error = false;
+
+                                if (empty($file_title) || (strlen($file_title) < Apps::TITLE_MIN_LENGTH) || (strlen($file_title) > Apps::TITLE_LENGTH)) {
+                                    $errors[] = OSCOM::getDef('ms_error_changelog_title', [
+                                        ':min_length' => number_format(Apps::TITLE_MIN_LENGTH),
+                                        ':length' => number_format(Apps::TITLE_LENGTH)
+                                    ]);
+
+                                    $file_is_error = true;
+                                }
+
+                                if (empty($file_description) || (strlen($file_description) < Apps::DESCRIPTION_MIN_LENGTH) || (strlen($file_description) > Apps::DESCRIPTION_LENGTH)) {
+                                    $errors[] = OSCOM::getDef('ms_error_changelog_description', [
+                                        ':min_length' => number_format(Apps::DESCRIPTION_MIN_LENGTH),
+                                        ':length' => number_format(Apps::DESCRIPTION_LENGTH)
+                                    ]);
+
+                                    $file_is_error = true;
+                                }
+
+                                if ($file_is_error === true) {
+                                    break;
+                                }
+
+                                $files_edit_array[$key] = [
+                                    'title' => $file_title,
+                                    'description' => $file_description
+                                ];
+                            } else {
+                                $errors[] = OSCOM::getDef('ms_error_file_edit_malformed');
+
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         if (empty($errors)) {
@@ -281,6 +356,14 @@ class Process
             if (empty($addon['prev_categories_id']) && (Apps::getCategoryId($addon['category_code']) !== Apps::getCategoryId($category))) {
                 $data['category_id'] = Apps::getCategoryId($category);
                 $data['prev_category_id'] = Apps::getCategoryId($addon['category_code']);
+            }
+
+            if (!empty($files_deletion_array)) {
+                $data['files_active'] = array_diff(Apps::getAddOnFilesPublicIds($addon['public_id']), $files_deletion_array);
+            }
+
+            if (!empty($files_edit_array)) {
+                $data['files_update'] = $files_edit_array;
             }
 
             $result = Apps::saveAddOnInfo($data);

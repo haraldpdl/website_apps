@@ -1,12 +1,14 @@
 osCommerce
 
 App Submission at osCommerce
+{value}app_name{value}
 
   {value}user_name{value},
 
-  thank you for submitting "{value}app_name{value}" to the osCommerce Apps Marketplace. The App is now online at the following url:
+  thank you for submitting an App to the osCommerce Apps Marketplace. The App
+  is now online at the following url:
 
-  {value}app_url_raw{value}
+  {raw}app_url_raw{raw}
 
   Kind regards,
 

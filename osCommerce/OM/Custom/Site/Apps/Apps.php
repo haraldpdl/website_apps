@@ -306,16 +306,16 @@ class Apps
         return OSCOM::callDB('Apps\CheckFilePublicId', $params, 'Site');
     }
 
-    public static function getAddOnInfo(string $public_id, string $key = null)
+    public static function getAddOnInfo(string $public_id, string $key = null, bool $strict = true)
     {
         $CACHE_Listing = new Cache('apps-info-' . $public_id);
 
-        if (($result = $CACHE_Listing->get()) === false) {
+        if (($strict === false) || (($result = $CACHE_Listing->get()) === false)) {
             $slugify = new Slugify();
 
             $params = [
                 'public_id' => $public_id,
-                'strict' => true
+                'strict' => $strict
             ];
 
             $result = OSCOM::callDB('Apps\GetAddOnInfo', $params, 'Site');
@@ -358,7 +358,9 @@ class Apps
                 }
             }
 
-            $CACHE_Listing->set($result);
+            if ($strict === true) {
+                $CACHE_Listing->set($result);
+            }
         }
 
         if (isset($key)) {
@@ -429,6 +431,17 @@ class Apps
         return $result;
     }
 
+    public static function getAddOnFilesPublicIds(string $public_id): array
+    {
+        $result = [];
+
+        foreach (static::getAddOnFiles($public_id) as $f) {
+            $result[] = $f['public_id'];
+        }
+
+        return $result;
+    }
+
     public static function getAddOnAuthors(string $public_id, bool $with_names = true): array
     {
         $CACHE_Listing = new Cache('apps-authors-' . $public_id);
@@ -464,6 +477,59 @@ class Apps
         } else {
             $result = array_column($result, 'id');
         }
+
+        return $result;
+    }
+
+    public static function getAddOnFileInfo(string $package_public_id, string $file_public_id): array
+    {
+        $slugify = new Slugify();
+
+        $params = [
+            'package_public_id' => $package_public_id,
+            'file_public_id' => $file_public_id
+        ];
+
+        $result = OSCOM::callDB('Apps\GetAddOnFileInfo', $params, 'Site');
+
+        $author = [
+            'id' => null,
+            'name' => '',
+            'formatted_name' => '',
+            'name_slug' => ''
+        ];
+
+        if (isset($result['userprofile_id']) && ((int)$result['userprofile_id'] > 0)) {
+            $user = Users::get($result['userprofile_id']);
+
+            if (is_array($user) && isset($user['name'])) {
+                $author['id'] = $user['id'];
+                $author['name'] = $user['name'];
+                $author['formatted_name'] = strip_tags($user['formatted_name']);
+                $author['name_slug'] = $slugify->slugify($user['name']);
+            }
+        } elseif (!empty($result['author_name'])) {
+            $author['name'] = $result['author_name'];
+            $author['formatted_name'] = strip_tags($result['author_name']);
+            $author['name_slug'] = $slugify->slugify($result['author_name']);
+        }
+
+        $result['author'] = $author;
+
+        unset($result['userprofile_id']);
+        unset($result['author_name']);
+
+        $result['title'] = preg_replace('/\s+/u', ' ', $result['title']);
+
+        $result['description'] = preg_replace([
+            '/[\r\n]{3,}/u',
+            '/  +/u'
+        ], [
+            "\r\n\r\n",
+            ' '
+        ], $result['description']);
+
+        $result['date_added_formatted'] = \DateTime::createFromFormat('Ymd', $result['date_added'])->format('jS F Y');
 
         return $result;
     }
@@ -639,7 +705,7 @@ class Apps
         $add_to_queue = false;
         $modified = false;
 
-        $addon = static::getAddOnInfo($data['public_id']);
+        $addon = static::getAddOnInfo($data['public_id'], null, false);
         $addon['uploaders'] = static::getAddOnAuthors($data['public_id']);
 
         $fields = [
@@ -658,6 +724,10 @@ class Apps
             'uploaders' => $data['uploaders']
         ];
 
+        if (isset($data['status'])) {
+            $fields['status'] = $data['status'];
+        }
+
         if (empty($fields['cover_image'])) {
             $fields['cover_image'] = null;
         }
@@ -667,6 +737,18 @@ class Apps
         }
 
         if (count(array_diff($data['screenshot_images'], $addon['screenshot_images'])) > 0) { // new images have been uploaded
+            $add_to_queue = true;
+        }
+
+        if (isset($data['files_active']) && (count(array_diff(static::getAddOnFilesPublicIds($data['public_id']), $data['files_active'])) > 0)) {
+            $fields['files_active'] = $data['files_active'];
+
+            $add_to_queue = true;
+        }
+
+        if (isset($data['files_update']) && is_array($data['files_update'])) {
+            $fields['files_update'] = $data['files_update'];
+
             $add_to_queue = true;
         }
 
@@ -697,6 +779,29 @@ class Apps
                 $modified = true;
             }
 
+            if (isset($fields['files_update'])) {
+                $orig_files = [];
+
+                foreach ($fields['files_update'] as $key => $value) {
+                    $orig_file = static::getAddOnFileInfo($data['public_id'], $key);
+
+                    $orig_files[$orig_file['public_id']] = [
+                        'title' => $orig_file['title'],
+                        'description' => $orig_file['description']
+                    ];
+
+                    if (static::saveAddOnFileInfo([
+                        'public_id' => $key,
+                        'title' => $value['title'],
+                        'description' => $value['description']
+                    ])) {
+                        $modified = true;
+                    }
+                }
+
+                $addon['files_update'] = $orig_files;
+            }
+
             if (static::saveAddOnUploaders($data['public_id'], $data['uploaders'])) {
                 $modified = true;
             }
@@ -719,7 +824,9 @@ class Apps
                 $OSCOM_Cache = new Cache();
                 $OSCOM_Cache->delete('apps-listing-NS');
                 $OSCOM_Cache->delete('apps-info-' . $data['public_id']);
+                $OSCOM_Cache->delete('apps-files-' . $data['public_id']);
                 $OSCOM_Cache->delete('apps-authors-' . $data['public_id']);
+                $OSCOM_Cache->delete('apps-check-' . $data['public_id']);
 
                 $OSCOM_Cache->delete('apps-categories');
 
@@ -770,6 +877,8 @@ class Apps
             'screenshot_images' => null,
             'public_flag' => $data['public_flag'] ?? 0,
             'uploaders' => isset($data['uploaders']) ? implode(',', $data['uploaders']) : null,
+            'files_active' => isset($data['files_active']) ? implode(',', $data['files_active']) : null,
+            'files_update' => isset($data['files_update']) ? json_encode($data['files_update']) : null,
             'public_id' => $data['public_id'] ?? null,
             'parent_public_id' => $data['parent_public_id'] ?? null,
             'ip_address' => sprintf('%u', ip2long(OSCOM::getIPAddress()))
@@ -863,6 +972,86 @@ class Apps
         return $modified;
     }
 
+    public static function saveAddOnFileInfo(array $data): bool
+    {
+        $fields = [
+            'public_id' => $data['public_id'],
+            'title' => $data['title'],
+            'description' => $data['description']
+        ];
+
+        return OSCOM::callDB('Apps\SaveAddOnFileInfo', $fields, 'Site');
+    }
+
+    public static function deleteAddOn(string $public_id): bool
+    {
+        $app = static::getAddOnInfo($public_id);
+
+        $authors = [];
+
+        foreach (static::getAddOnFiles($public_id) as $a) {
+            if (isset($a['author']['id']) && ($a['author']['id'] > 0) && !in_array($a['author']['id'], $authors)) {
+                $authors[] = $a['author']['id'];
+            }
+        }
+
+        $fields = [
+            'public_id' => $public_id
+        ];
+
+        if (OSCOM::callDB('Apps\DeleteAddOn', $fields, 'Site') === true) {
+            $OSCOM_Cache = new Cache();
+
+            $OSCOM_Cache->delete('apps-listing-NS');
+            $OSCOM_Cache->delete('apps-info-' . $public_id);
+            $OSCOM_Cache->delete('apps-files-' . $public_id);
+            $OSCOM_Cache->delete('apps-authors-' . $public_id);
+            $OSCOM_Cache->delete('apps-check-' . $public_id);
+
+            $OSCOM_Cache->delete('apps-categories');
+            $OSCOM_Cache->delete('apps-categories-v' . $app['version_code']);
+
+            foreach ($authors as $a) {
+                $OSCOM_Cache->delete('apps-user-' . $a . '-apps');
+                $OSCOM_Cache->delete('apps-user-' . $a . '-contributions');
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    public static function deleteAddOnFile(string $package_public_id, string $file_public_id): bool
+    {
+        foreach (static::getAddOnFiles($package_public_id) as $f) {
+            if ($f['public_id'] === $file_public_id) {
+                $fields = [
+                    'public_id' => $file_public_id
+                ];
+
+                if (OSCOM::callDB('Apps\DeleteAddOnFile', $fields, 'Site') === true) {
+                    $OSCOM_Cache = new Cache();
+
+                    $OSCOM_Cache->delete('apps-listing-NS');
+                    $OSCOM_Cache->delete('apps-info-' . $package_public_id);
+                    $OSCOM_Cache->delete('apps-files-' . $package_public_id);
+                    $OSCOM_Cache->delete('apps-authors-' . $package_public_id);
+                    $OSCOM_Cache->delete('apps-check-' . $package_public_id);
+
+                    if (isset($f['author']['id']) && ($f['author']['id'] > 0)) {
+                        $OSCOM_Cache->delete('apps-user-' . $f['author']['id'] . '-apps');
+                        $OSCOM_Cache->delete('apps-user-' . $f['author']['id'] . '-contributions');
+                    }
+
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     protected static function auditLog(array $orig, array $new)
     {
         $action_type = $new['audit_log_type'] ?? 'update';
@@ -918,30 +1107,15 @@ class Apps
         $new['uploaders'] = !empty($uploaders_array) ? $uploaders_array : null;
         $orig['uploaders'] = !empty($addon_uploaders) ? $addon_uploaders : null;
 
+        if (isset($orig['files_update'])) {
+            $orig['files_update'] = json_encode($orig['files_update']);
+        }
+
+        if (isset($new['files_update'])) {
+            $new['files_update'] = json_encode($new['files_update']);
+        }
+
         $diff = AuditLog::getDiff($new, $orig);
-
-/*
-// new file uploads may share the same name as existing files so they are added manually to the array diff
-        if (isset($new['image_small']) && ($new['image_small'] == $orig['image_small'])) {
-            $diff['image_small'] = $new['image_small'];
-        }
-
-        if (isset($new['image_big']) && ($new['image_big'] == $orig['image_big'])) {
-            $diff['image_big'] = $new['image_big'];
-        }
-
-        if (isset($new['image_promo']) && ($new['image_promo'] == $orig['image_promo'])) {
-            $diff['image_promo'] = $new['image_promo'];
-        }
-
-        if (isset($new['banner_image']) && ($new['banner_image'] == $orig['banner_image'])) {
-            $diff['banner_image'] = $new['banner_image'];
-        }
-
-        if (isset($new['carousel_image']) && ($new['carousel_image'] == $orig['carousel_image'])) {
-            $diff['carousel_image'] = $new['carousel_image'];
-        }
-*/
 
         if (!empty($diff)) {
             $data = [

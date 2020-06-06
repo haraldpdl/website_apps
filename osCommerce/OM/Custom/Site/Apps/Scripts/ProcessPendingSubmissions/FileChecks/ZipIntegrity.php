@@ -24,9 +24,10 @@ class ZipIntegrity extends \osCommerce\OM\Core\Site\Apps\Scripts\ProcessPendingS
 
         $zip = new \ZipArchive();
         $res = $zip->open($this->file, \ZipArchive::CHECKCONS);
-        $zip->close();
 
-        if ($res !== true) {
+        if ($res === true) {
+            $zip->close();
+        } else {
             switch ($res) {
                 case \ZipArchive::ER_NOZIP:
                     $this->public_fail_error = 'Not ZIP file';

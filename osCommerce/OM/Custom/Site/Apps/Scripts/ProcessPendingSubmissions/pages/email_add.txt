@@ -1,12 +1,14 @@
 osCommerce
 
 App Update Submission at osCommerce
+{value}app_name{value}
 
   {value}user_name{value},
 
-  thank you for submitting an update to "{value}app_name{value}" at the osCommerce Apps Marketplace. The update is now online at the following url:
+  thank you for submitting an update at the osCommerce Apps Marketplace. The
+  update is now online at the following url:
 
-  {value}app_url_raw{value}
+  {raw}app_url_raw{raw}
 
   Kind regards,
 

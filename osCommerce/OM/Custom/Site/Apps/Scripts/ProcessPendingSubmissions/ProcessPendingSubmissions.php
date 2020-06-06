@@ -66,7 +66,7 @@ class ProcessPendingSubmissions implements \osCommerce\OM\Core\RunScriptInterfac
             static::$template->setValue('user_name', $user['name'], true);
 
             if (($result === true) && isset($public_id)) {
-                $app = Apps::getAddOnInfo($public_id);
+                $app = Apps::getAddOnInfo($public_id, null, false);
 
                 static::$template->setValue('app_name', $app['title'], true);
                 static::$template->setValue('app_url', OSCOM::getLink('Apps', 'Index', $app['public_id'] . '&' . $app['title_slug'], 'SSL', false), true);
@@ -150,10 +150,59 @@ class ProcessPendingSubmissions implements \osCommerce\OM\Core\RunScriptInterfac
 
                         $OSCOM_Mail->send();
                     }
+
+                    $files_updated_authors = [];
+
+                    $files_updated = static::$template->getValue('files_updated');
+
+                    foreach ($files_updated as $fu) {
+                        if (isset($fu['user_id']) && ($fu['user_id'] > 0) && ($p['user_id'] != $fu['user_id'])) {
+                            $files_updated_authors[$fu['user_id']]['updated'][] = [
+                                'title' => $fu['title']
+                            ];
+                        }
+                    }
+
+                    $files_deleted = static::$template->getValue('files_deleted');
+
+                    foreach ($files_deleted as $fd) {
+                        if (isset($fd['user_id']) && ($fd['user_id'] > 0) && ($p['user_id'] != $fd['user_id'])) {
+                            $files_updated_authors[$fd['user_id']]['deleted'][] = [
+                                'title' => $fd['title']
+                            ];
+                        }
+                    }
+
+                    foreach ($files_updated_authors as $key => $value) {
+                        $author = Users::get($key);
+
+                        static::$template->setValue('update_by', $user['name'], true);
+                        static::$template->setValue('author_name', $author['name'], true);
+                        static::$template->setValue('author_files_updated', $value['updated'] ?? [], true);
+                        static::$template->setValue('author_files_deleted', $value['deleted'] ?? [], true);
+
+                        $email_txt = static::$template->getContent(__DIR__ . '/pages/email_update_by.txt');
+                        $email_html = static::$template->getContent(__DIR__ . '/pages/email_update_by.html');
+
+                        if (!empty($email_txt) || !empty($email_html)) {
+                            $OSCOM_Mail = new Mail($author['email'], $author['name'], 'hello@oscommerce.com', 'osCommerce', 'osCommerce App Update Submission');
+                            $OSCOM_Mail->addBCC('hpdl@oscommerce.com', 'Harald Ponce de Leon');
+
+                            if (!empty($email_txt)) {
+                                $OSCOM_Mail->setBodyPlain($email_txt);
+                            }
+
+                            if (!empty($email_html)) {
+                                $OSCOM_Mail->setBodyHTML($email_html);
+                            }
+
+                            $OSCOM_Mail->send();
+                        }
+                    }
                 }
             } elseif (isset(static::$public_error) && is_array(static::$public_error) && !empty(static::$public_error)) {
                 if (isset($p['public_id']) || isset($p['parent_public_id'])) {
-                    $app = Apps::getAddOnInfo($p['public_id'] ?? $p['parent_public_id']);
+                    $app = Apps::getAddOnInfo($p['public_id'] ?? $p['parent_public_id'], null, false);
 
                     static::$template->setValue('app_name', $app['title'], true);
                 } else {
@@ -435,6 +484,10 @@ class ProcessPendingSubmissions implements \osCommerce\OM\Core\RunScriptInterfac
 
         $screenshot_images = !empty($app['screenshot_images']) ? explode(',', $app['screenshot_images']) : [];
         $uploaders_array = [];
+        $files_deletion = [];
+
+        static::$template->setValue('files_updated', [], true);
+        static::$template->setValue('files_deleted', [], true);
 
         foreach (explode(',', $app['uploaders']) as $uid) {
             if (is_numeric($uid) && ($uid > 0) && !in_array((int)$uid, $uploaders_array)) {
@@ -446,7 +499,7 @@ class ProcessPendingSubmissions implements \osCommerce\OM\Core\RunScriptInterfac
             }
         }
 
-        $orig = Apps::getAddOnInfo($app['public_id']);
+        $orig = Apps::getAddOnInfo($app['public_id'], null, false);
 
         if (isset($app['cover_image']) && ($app['cover_image'] !== $orig['cover_image'])) {
             $file = Apps::UPLOAD_PENDING_PATH . '/' . (int)$app['user_id'] . '-' . basename($app['cover_image']);
@@ -494,6 +547,64 @@ class ProcessPendingSubmissions implements \osCommerce\OM\Core\RunScriptInterfac
         }
 
         if ($result === true) {
+            if (isset($app['files_active'])) {
+                $addon_files_public_ids = Apps::getAddOnFilesPublicIds($app['public_id']);
+
+                $files_deletion = array_diff($addon_files_public_ids, explode(',', $app['files_active']));
+
+                if (count($files_deletion) > 0) {
+                    $addon_files = Apps::getAddOnFiles($app['public_id']);
+
+                    foreach ($files_deletion as $f) {
+                        if (Apps::deleteAddOnFile($app['public_id'], $f)) {
+                            $files_deleted = static::$template->getValue('files_deleted');
+
+                            foreach ($addon_files as $af) {
+                                if ($af['public_id'] === $f) {
+                                    $files_deleted[] = [
+                                        'user_id' => $af['author']['id'],
+                                        'author_name' => $af['author']['name'],
+                                        'title' => $af['title']
+                                    ];
+
+                                    break;
+                                }
+                            }
+
+                            static::$template->setValue('files_deleted', $files_deleted, true);
+                        } else {
+                            trigger_error('(Apps\ProcessPendingSubmissions::updateApp) App Update Deletion Failed (' . $app['public_id'] . '): ' . $f);
+
+                            static::$public_error = ['App Update Deletion', 'The App Update with the Public ID "' . $f . '" could not be deleted.'];
+
+                            $result = false;
+
+                            break;
+                        }
+                    }
+
+                    if ($result === true) {
+                        if (count(Apps::getAddOnFiles($app['public_id'])) < 1) {
+                            if (!Apps::deleteAddOn($app['public_id'])) {
+                                trigger_error('(Apps\ProcessPendingSubmissions::updateApp) App Deletion Failed: ' . $app['public_id']);
+
+                                static::$public_error = ['App Deletion', 'The App with the Public ID "' . $app['public_id'] . '" could not be deleted.'];
+
+                                $result = false;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if ($result === true) {
+            $files_active = [];
+
+            foreach (Apps::getAddOnFiles($app['public_id']) as $f) {
+                $files_active[] = $f['public_id'];
+            }
+
             $data = [
                 'public_id' => $app['public_id'],
                 'title' => $app['title'],
@@ -507,7 +618,8 @@ class ProcessPendingSubmissions implements \osCommerce\OM\Core\RunScriptInterfac
                 'ip_address' => $app['ip_address'],
                 'audit_type_log' => 'process',
                 'uploaders' => $uploaders_array,
-                'submit_type' => ($app['public_flag'] == '1') ? 'public' : 'private'
+                'submit_type' => ($app['public_flag'] == '1') ? 'public' : 'private',
+                'files_active' => $files_active
             ];
 
             if (isset($app['versions_id']) && isset($app['prev_versions_id'])) {
@@ -518,6 +630,34 @@ class ProcessPendingSubmissions implements \osCommerce\OM\Core\RunScriptInterfac
             if (isset($app['categories_id']) && isset($app['prev_categories_id'])) {
                 $data['category_id'] = $app['categories_id'];
                 $data['prev_category_id'] = $app['prev_categories_id'];
+            }
+
+            if (count(Apps::getAddOnFiles($app['public_id'])) < 1) {
+                $data['status'] = 0;
+            }
+
+            if (isset($app['files_update'])) {
+                if (!empty($app['files_update'])) {
+                    $files_update = json_decode($app['files_update'], true);
+
+                    if (json_last_error() === JSON_ERROR_NONE) {
+                        $data['files_update'] = $files_update;
+
+                        $files_updated = [];
+
+                        foreach ($files_update as $key => $value) {
+                            $app_file = Apps::getAddOnFileInfo($app['public_id'], $key);
+
+                            $files_updated[] = [
+                                'user_id' => $app_file['author']['id'],
+                                'author_name' => $app_file['author']['name'],
+                                'title' => $value['title']
+                            ];
+                        }
+
+                        static::$template->setValue('files_updated', $files_updated, true);
+                    }
+                }
             }
 
             if (Apps::saveAddOnInfo($data, true)) {
